@@ -1,0 +1,50 @@
+name: Build Kurd Edit IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build KurdEdit.app (unsigned)
+        run: |
+          xcodebuild \
+            -project KurdEdit.xcodeproj \
+            -scheme KurdEdit \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package KurdEdit.ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/KurdEdit.app build/Payload/
+          cd build
+          zip -r -y KurdEdit.ipa Payload
+
+      - name: Upload KurdEdit.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KurdEdit-iOS-IPA
+          path: build/KurdEdit.ipa
+          retention-days: 30
